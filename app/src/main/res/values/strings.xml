@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Crown Remap</string>
+    <string name="accessibility_service_label">Crown Remap</string>
+    <string name="accessibility_service_description">Watches system log for crown double-press and launches Yandex Pay</string>
+</resources>
