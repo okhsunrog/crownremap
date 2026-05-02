@@ -8,8 +8,16 @@ An accessibility service watches `logcat -b system` (via Shizuku, which bypasses
 the Wear OS 6.1 `READ_LOGS` sandbox) for `powerPress count=2`, then launches
 `com.yandex.bank/com.yb.presentation.MainActivity`.
 
-Google Wallet stays disabled so its UI never flashes — the watcher reacts in
-~5 ms, Yandex Pay opens in ~85 ms total.
+Google Wallet stays disabled so its UI never flashes.
+
+Two reaction modes (toggle in MainActivity, requires accessibility re-toggle to
+take effect):
+
+- **default**: `logcat -e PATTERN` — kernel-side filter, JVM only wakes on
+  matches. Block-buffer adds ~500 ms latency, still fits inside the NFC
+  handshake window.
+- **low-latency**: no `-e`, regex on Kotlin side — ~5 ms reaction, but JVM
+  wakes on every system-buffer line (more battery use).
 
 ## Setup
 

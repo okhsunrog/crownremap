@@ -8,12 +8,12 @@ plugins {
 val properties = gradleLocalProperties(rootDir)
 
 android {
-    compileSdk = 31
+    compileSdk = 33
 
     defaultConfig {
         applicationId = "dev.okhsunrog.crownremap"
         minSdk = 30
-        targetSdk = 31
+        targetSdk = 33
         versionCode = 1
         versionName = "1.0.0"
     }

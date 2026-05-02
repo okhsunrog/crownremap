@@ -2,6 +2,7 @@ package dev.okhsunrog.crownremap
 
 import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.VibrationEffect
@@ -9,19 +10,26 @@ import android.os.Vibrator
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.content.getSystemService
-import kotlinx.coroutines.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.launch
 import rikka.shizuku.Shizuku
 
 class CrownRemapService : AccessibilityService() {
 
-    private companion object {
+    companion object {
         const val TAG = "CrownRemapService"
+        const val PATTERN = "powerPress.*count=2"
         const val TARGET_PKG = "com.yandex.bank"
         const val TARGET_CLS = "com.yb.presentation.MainActivity"
-        val PATTERN = Regex("powerPress.*count=2")
+        const val PREFS = "crownremap"
+        const val PREF_LOW_LATENCY = "low_latency"
     }
 
-    private var watcher: Job? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -36,12 +44,22 @@ class CrownRemapService : AccessibilityService() {
             return
         }
 
+        scope.coroutineContext.cancelChildren()
         startWatcher()
     }
 
     private fun startWatcher() {
-        Log.i(TAG, "starting Shizuku logcat watcher")
-        watcher = GlobalScope.launch(Dispatchers.IO) {
+        val lowLatency = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(PREF_LOW_LATENCY, false)
+        val args = if (lowLatency) {
+            arrayOf("logcat", "-T", "1", "-b", "system")
+        } else {
+            arrayOf("logcat", "-T", "1", "-b", "system", "-e", PATTERN)
+        }
+        val regex = Regex(PATTERN)
+        Log.i(TAG, "starting Shizuku logcat watcher (lowLatency=$lowLatency)")
+
+        scope.launch {
             try {
                 val newProcess = Shizuku::class.java.getDeclaredMethod(
                     "newProcess",
@@ -49,15 +67,10 @@ class CrownRemapService : AccessibilityService() {
                     Array<String>::class.java,
                     String::class.java
                 ).apply { isAccessible = true }
-                val proc = newProcess.invoke(
-                    null,
-                    arrayOf("logcat", "-T", "1", "-b", "system"),
-                    null,
-                    null
-                ) as Process
+                val proc = newProcess.invoke(null, args, null, null) as Process
                 proc.inputStream.bufferedReader().use { reader ->
                     reader.lineSequence().forEach { line ->
-                        if (PATTERN.containsMatchIn(line)) {
+                        if (regex.containsMatchIn(line)) {
                             Log.d(TAG, "match: $line")
                             launchTarget()
                         }
@@ -70,7 +83,7 @@ class CrownRemapService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
-        runBlocking { watcher?.cancelAndJoin() }
+        scope.cancel()
         Log.i(TAG, "service disconnected")
         return super.onUnbind(intent)
     }

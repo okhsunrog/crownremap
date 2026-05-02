@@ -1,12 +1,14 @@
 package dev.okhsunrog.crownremap
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.Switch
 import android.widget.TextView
 import rikka.shizuku.Shizuku
 
@@ -51,6 +53,23 @@ class MainActivity : Activity() {
             setOnClickListener {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
+        })
+        val prefs = getSharedPreferences(
+            CrownRemapService.PREFS, Context.MODE_PRIVATE
+        )
+        root.addView(Switch(this).apply {
+            text = "Low-latency match"
+            textSize = 10f
+            isChecked = prefs.getBoolean(CrownRemapService.PREF_LOW_LATENCY, false)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean(CrownRemapService.PREF_LOW_LATENCY, checked).apply()
+            }
+        })
+        root.addView(TextView(this).apply {
+            text = "On: ~5ms reaction, more battery use.\n" +
+                   "Off: ~500ms (still fits NFC tap window).\n" +
+                   "Toggle accessibility off/on after change."
+            textSize = 9f
         })
         setContentView(root)
 
